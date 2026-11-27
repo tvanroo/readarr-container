@@ -6,7 +6,24 @@ COPY frontend/ frontend/
 COPY tsconfig.json ./
 RUN yarn build --env production
 
-FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:6.0-bookworm-slim@sha256:43b7b0469f4565201bc18bae6a8bb49a0336181c7dee7d7747b86ffe0fa63986 AS backend
+FROM --platform=$BUILDPLATFORM node:22-bookworm@sha256:7c400d78797d8cbe3f6bb21d2227b86af4cd24b0014cc9f62ff989cc16de988e AS sdk
+ARG BUILDARCH
+RUN case "$BUILDARCH" in \
+        amd64) sdk_arch=x64; sha=04395f991ab50e4755ce1ae53e23592a7420b71b82160883bae3194dd1dfd5dcaed78743e4e0b4dd51ea43c49ec84b5643630707b3854f1471265dc98490d2f9 ;; \
+        arm64) sdk_arch=arm64; sha=cb8454865ecb99ce557bd0a5741d3dc84657a45ea00f9b2a0f0593e94e4e661e898a5690df90cf0175bf5982973c19985a168998aaa975b7ac7a3bef2ecd05d2 ;; \
+        *) echo "Unsupported build architecture: $BUILDARCH" >&2; exit 1 ;; \
+    esac \
+    && curl --fail --silent --show-error --location --retry 3 \
+        "https://builds.dotnet.microsoft.com/dotnet/Sdk/6.0.428/dotnet-sdk-6.0.428-linux-$sdk_arch.tar.gz" \
+        --output /tmp/dotnet-sdk.tar.gz \
+    && echo "$sha  /tmp/dotnet-sdk.tar.gz" | sha512sum --check \
+    && mkdir -p /opt/dotnet \
+    && tar -xzf /tmp/dotnet-sdk.tar.gz -C /opt/dotnet \
+    && rm /tmp/dotnet-sdk.tar.gz
+
+FROM --platform=$BUILDPLATFORM node:22-bookworm@sha256:7c400d78797d8cbe3f6bb21d2227b86af4cd24b0014cc9f62ff989cc16de988e AS backend
+COPY --from=sdk /opt/dotnet/ /opt/dotnet/
+ENV DOTNET_ROOT=/opt/dotnet PATH=/opt/dotnet:$PATH
 WORKDIR /source
 COPY src/ src/
 ARG TARGETARCH
