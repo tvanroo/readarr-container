@@ -26,6 +26,7 @@ COPY --from=sdk /opt/dotnet/ /opt/dotnet/
 ENV DOTNET_ROOT=/opt/dotnet PATH=/opt/dotnet:$PATH DOTNET_CLI_TELEMETRY_OPTOUT=1
 WORKDIR /source
 COPY src/ src/
+COPY Logo/64.png Logo/64.png
 ARG TARGETARCH
 ARG READARR_VERSION=0.4.19.2812
 RUN --mount=type=cache,target=/root/.nuget/packages \
@@ -40,7 +41,7 @@ RUN --mount=type=cache,target=/root/.nuget/packages \
         -p:RuntimeIdentifiers="$runtime" \
         -p:EnableAnalyzers=false -p:EnableNETAnalyzers=false \
         -p:EnableSourceControlManagerQueries=false \
-        -p:EnableSourceLink=false \
+        -p:EnableSourceLink=false -p:SentryUploadSymbols=false \
         -p:AssemblyVersion="$READARR_VERSION" \
     && printf 'PackageVersion=%s\nPackageAuthor=tvanroo\nUpdateMethod=Docker\n' \
         "$READARR_VERSION" > /build/package_info
