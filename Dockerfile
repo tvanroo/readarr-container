@@ -23,12 +23,13 @@ RUN case "$BUILDARCH" in \
 
 FROM --platform=$BUILDPLATFORM node:22-bookworm@sha256:7c400d78797d8cbe3f6bb21d2227b86af4cd24b0014cc9f62ff989cc16de988e AS backend
 COPY --from=sdk /opt/dotnet/ /opt/dotnet/
-ENV DOTNET_ROOT=/opt/dotnet PATH=/opt/dotnet:$PATH
+ENV DOTNET_ROOT=/opt/dotnet PATH=/opt/dotnet:$PATH DOTNET_CLI_TELEMETRY_OPTOUT=1
 WORKDIR /source
 COPY src/ src/
 ARG TARGETARCH
 ARG READARR_VERSION=0.4.19.2812
-RUN case "$TARGETARCH" in \
+RUN --mount=type=cache,target=/root/.nuget/packages \
+    case "$TARGETARCH" in \
         amd64) runtime=linux-x64 ;; \
         arm64) runtime=linux-arm64 ;; \
         *) echo "Unsupported architecture: $TARGETARCH" >&2; exit 1 ;; \
@@ -37,7 +38,7 @@ RUN case "$TARGETARCH" in \
         --configuration Release --framework net6.0 --runtime "$runtime" \
         --self-contained true --output /build/bin \
         -p:RuntimeIdentifiers="$runtime" \
-        -p:EnableAnalyzers=false \
+        -p:EnableAnalyzers=false -p:EnableNETAnalyzers=false \
         -p:EnableSourceControlManagerQueries=false \
         -p:EnableSourceLink=false \
         -p:AssemblyVersion="$READARR_VERSION" \
