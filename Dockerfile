@@ -35,14 +35,14 @@ RUN --mount=type=cache,target=/root/.nuget/packages \
         arm64) runtime=linux-arm64 ;; \
         *) echo "Unsupported architecture: $TARGETARCH" >&2; exit 1 ;; \
     esac \
-    && dotnet publish src/NzbDrone.Console/Readarr.Console.csproj \
-        --configuration Release --framework net6.0 --runtime "$runtime" \
-        --self-contained true --output /build/bin \
-        -p:RuntimeIdentifiers="$runtime" \
+    && set -- --configuration Release --framework net6.0 --runtime "$runtime" \
+        --output /build/bin -p:RuntimeIdentifiers="$runtime" \
         -p:EnableAnalyzers=false -p:EnableNETAnalyzers=false \
         -p:EnableSourceControlManagerQueries=false \
         -p:EnableSourceLink=false -p:SentryUploadSymbols=false \
         -p:AssemblyVersion="$READARR_VERSION" \
+    && dotnet publish src/NzbDrone.Mono/Readarr.Mono.csproj --self-contained false "$@" \
+    && dotnet publish src/NzbDrone.Console/Readarr.Console.csproj --self-contained true "$@" \
     && printf 'PackageVersion=%s\nPackageAuthor=tvanroo\nUpdateMethod=Docker\n' \
         "$READARR_VERSION" > /build/package_info
 
@@ -55,7 +55,10 @@ WORKDIR /opt/readarr/bin
 COPY --from=backend /build/ /opt/readarr/
 COPY --from=frontend /source/_output/UI/ ./UI/
 COPY LICENSE.md /opt/readarr/LICENSE.md
-RUN install -d -o 99 -g 100 /config
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends libsqlite3-0 \
+    && rm -rf /var/lib/apt/lists/* \
+    && install -d -o 99 -g 100 /config
 ENV HOME=/config
 USER 99:100
 VOLUME ["/config"]
